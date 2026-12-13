@@ -49,13 +49,13 @@ def _b64u(b: bytes) -> str:
 
 class RelyingParty:
     def __init__(self, issuer: str, client_id: str, redirect_uri: str, tx_secret: str, product_key: str, client_secret: str = "", http: httpx.Client | None = None,
-                 verifier: TokenVerifier | None = None):
+                 verifier: TokenVerifier | None = None, also_accept_issuers: tuple[str, ...] | list[str] = ()):
         if len(tx_secret) < 32:
             raise ValueError("tx_secret must be at least 32 characters")
         self.issuer, self.client_id, self.redirect_uri = issuer.rstrip("/"), client_id, redirect_uri
         self.tx_secret, self.product_key, self.client_secret = tx_secret, product_key, client_secret
         self.http = http or httpx.Client(timeout=15.0)
-        self.verifier = verifier or TokenVerifier(self.issuer, client_id)
+        self.verifier = verifier or TokenVerifier(self.issuer, client_id, also_accept=also_accept_issuers)
 
     # ---- step 1 ----
     def begin(self, tenant: str = "") -> tuple[str, str]:

@@ -111,3 +111,22 @@ def test_identity_down_with_no_keys_is_retryable_and_with_keys_keeps_working(idp
     v.verify(svc(idp))
     state["up"] = False
     assert v.verify(svc(idp))["sub"] == "c1"  # the old keys are kept while Identity is unreachable
+
+
+def test_an_issuer_move_accepts_both_addresses_and_still_refuses_others(idp, fetch):
+    """ADR-014: during the move, tokens signed with the old issuer and the new one are both accepted; anything else is refused."""
+    old, new = "https://id.old.test", "https://id.new.test"
+    v = TokenVerifier(new, "video-engine", fetch=fetch, also_accept=[old, " ", ""])
+    assert v.accepted_issuers == [new, old]
+    for iss in (old, new, old + "/"[:0]):
+        c = v.verify(idp.token({"sub": "x", "aud": "video-engine", "iss": iss}))
+        assert c["iss"] == iss
+    with pytest.raises(TokenError):
+        v.verify(idp.token({"sub": "x", "aud": "video-engine", "iss": "https://evil.test"}))
+
+
+def test_without_also_accept_only_the_configured_issuer_is_trusted(idp, fetch):
+    v = TokenVerifier("https://id.new.test", "video-engine", fetch=fetch)
+    assert v.accepted_issuers == ["https://id.new.test"]
+    with pytest.raises(TokenError):
+        v.verify(idp.token({"sub": "x", "aud": "video-engine", "iss": "https://id.old.test"}))

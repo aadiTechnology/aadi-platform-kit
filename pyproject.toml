@@ -1,6 +1,6 @@
 [project]
 name = "aadi-platform-kit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Shared sign-in, token, event and Identity-client code for Aadi products and services"
 requires-python = ">=3.11"
 dependencies = ["PyJWT[crypto]>=2.10", "httpx>=0.27"]

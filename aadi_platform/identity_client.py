@@ -23,7 +23,7 @@ class IdentityClient:
         self.service_id, self.service_secret, self.secret = service_id, service_secret, product_secret
         self.http = http or httpx.Client(timeout=10.0)
         self.correlation_id = correlation_id  # a function returning the current request's correlation id, passed on to Identity
-        self._tokens: dict[tuple[str, str], tuple[str, float]] = {}
+        self._tokens: dict[tuple, tuple[str, float]] = {}
         self._entitlements: dict[str, tuple[dict, float]] = {}
         self._lock = threading.Lock()
 
@@ -35,14 +35,14 @@ class IdentityClient:
     def enabled(self) -> bool:
         return bool(self.base and (self.secret or self.token_mode))
 
-    def token(self, scope: str, tenant_id: str = "") -> tuple[str | None, str]:
-        """A cached service token, or (None, why not). ``tenant_id`` may be empty only for the snapshot scope."""
-        key = (scope, tenant_id)
+    def token(self, scope: str, tenant_id: str = "", audience: str = "identity") -> tuple[str | None, str]:
+        """A cached service token, or (None, why not). ``audience`` is "identity" or a shared service key (e.g. "email"). ``tenant_id`` may be empty only for the snapshot scope."""
+        key = (scope, tenant_id) if audience == "identity" else (scope, tenant_id, audience)
         with self._lock:
             got = self._tokens.get(key)
             if got and got[1] - time.monotonic() > RENEW_BEFORE_SECONDS:
                 return got[0], ""
-        data = {"grant_type": "client_credentials", "client_id": self.service_id, "client_secret": self.service_secret, "audience": "identity", "scope": scope}
+        data = {"grant_type": "client_credentials", "client_id": self.service_id, "client_secret": self.service_secret, "audience": audience, "scope": scope}
         if tenant_id:
             data["tenant_id"] = tenant_id
         try:

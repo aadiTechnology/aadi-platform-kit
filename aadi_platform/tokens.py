@@ -32,8 +32,10 @@ def fetch_jwks(url: str) -> dict:
 
 class TokenVerifier:
     def __init__(self, issuer: str, audience: str, jwks_url: str | None = None, fetch: Callable[[str], dict] = fetch_jwks, cache_seconds: float = 600.0,
-                 refetch_seconds: float = 30.0, leeway: int = 30):
+                 refetch_seconds: float = 30.0, leeway: int = 30, also_accept: tuple[str, ...] | list[str] = ()):
         self.issuer = issuer.rstrip("/")
+        # During an issuer move the old address is accepted too (a token's `iss` may be either). Empty = only the configured issuer.
+        self.accepted_issuers = [self.issuer, *(i.strip().rstrip("/") for i in also_accept if i and i.strip())]
         self.audience = audience
         self.jwks_url = jwks_url or f"{self.issuer}/.well-known/jwks.json"
         self._fetch, self.cache_seconds, self.refetch_seconds, self.leeway = fetch, cache_seconds, refetch_seconds, leeway
@@ -74,7 +76,7 @@ class TokenVerifier:
         if key is None:
             raise bad
         try:
-            claims = jwt.decode(token, key, algorithms=["RS256"], issuer=self.issuer, audience=audience or self.audience, leeway=self.leeway,
+            claims = jwt.decode(token, key, algorithms=["RS256"], issuer=self.accepted_issuers, audience=audience or self.audience, leeway=self.leeway,
                                 options={"require": ["exp", "iat", "iss", "aud", "sub"]})
         except jwt.PyJWTError as exc:
             raise bad from exc
